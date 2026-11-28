@@ -8,6 +8,7 @@ router.use(protect); // cualquier usuario autenticado gestiona SU propio persona
 
 router.get('/', personController.getAllPersonas);
 router.post('/', personController.createPersona);
+router.post('/reiniciar-salas', personController.reiniciarSalas);
 router.patch('/:id', personController.updatePersona);
 router.delete('/:id', personController.deletePersona);
 

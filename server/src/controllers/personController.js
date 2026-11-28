@@ -37,11 +37,32 @@ exports.createPersona = catchAsync(async (req, res, next) => {
 
 // PATCH /api/personas/:id
 exports.updatePersona = catchAsync(async (req, res, next) => {
-  const { nombre, genero, privilegio, habilitaciones, activo, apoyaAcomodador, acomodadorConsideraciones, grupo } = req.body;
+  const {
+    nombre,
+    genero,
+    privilegio,
+    habilitaciones,
+    activo,
+    apoyaAcomodador,
+    acomodadorConsideraciones,
+    grupo,
+    pasoSalaPrincipal,
+    pasoSalaAuxiliar,
+  } = req.body;
   const persona = await Persona.findOne({ where: { id: req.params.id, userId: req.user.id } });
   if (!persona) return next(new AppError('Persona no encontrada.', 404));
 
-  const updateData = { nombre, genero, privilegio, habilitaciones, activo, apoyaAcomodador, acomodadorConsideraciones };
+  const updateData = {
+    nombre,
+    genero,
+    privilegio,
+    habilitaciones,
+    activo,
+    apoyaAcomodador,
+    acomodadorConsideraciones,
+    pasoSalaPrincipal,
+    pasoSalaAuxiliar,
+  };
   if (grupo !== undefined) {
     updateData.grupo = grupo ? Number(grupo) : null;
   }
@@ -49,6 +70,25 @@ exports.updatePersona = catchAsync(async (req, res, next) => {
   await persona.update(updateData);
 
   res.status(200).json({ status: 'success', persona });
+});
+
+// POST /api/personas/reiniciar-salas
+exports.reiniciarSalas = catchAsync(async (req, res) => {
+  const { sala } = req.body || {}; // 'ambas' | 'principal' | 'auxiliar'
+  const updateData = {};
+
+  if (sala === 'principal') {
+    updateData.pasoSalaPrincipal = false;
+  } else if (sala === 'auxiliar') {
+    updateData.pasoSalaAuxiliar = false;
+  } else {
+    updateData.pasoSalaPrincipal = false;
+    updateData.pasoSalaAuxiliar = false;
+  }
+
+  await Persona.update(updateData, { where: { userId: req.user.id } });
+
+  res.status(200).json({ status: 'success', message: 'Seguimiento de salas reiniciado.' });
 });
 
 // DELETE /api/personas/:id

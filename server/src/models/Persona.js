@@ -19,6 +19,8 @@ const Persona = sequelize.define('Persona', {
   acomodadorConsideraciones: { type: DataTypes.JSON, defaultValue: {}, field: 'acomodador_consideraciones' },
   grupo: { type: DataTypes.INTEGER, allowNull: true, defaultValue: null, field: 'grupo' },
   controlGrupos: { type: DataTypes.JSON, allowNull: true, defaultValue: {}, field: 'control_grupos' },
+  pasoSalaPrincipal: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false, field: 'paso_sala_principal' },
+  pasoSalaAuxiliar: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false, field: 'paso_sala_auxiliar' },
 }, {
   tableName: 'personas',
 });

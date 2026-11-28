@@ -83,6 +83,9 @@ export default function PersonnelList() {
   const [loading, setLoading] = useState(true);
   const [deleteModal, setDeleteModal] = useState({ show: false, id: null, nombre: '' });
   const [consModal, setConsModal] = useState({ show: false, persona: null });
+  const [resetSalasModal, setResetSalasModal] = useState(false);
+  const [resetSalaScope, setResetSalaScope] = useState('ambas');
+  const [resettingSalas, setResettingSalas] = useState(false);
 
   const [filterGenero, setFilterGenero] = useState('');
   const [filterPrivilegio, setFilterPrivilegio] = useState('');
@@ -217,22 +220,69 @@ export default function PersonnelList() {
     await api.patch(`/personas/${persona.id}`, { acomodadorConsideraciones: nuevas });
   }
 
+  async function toggleSala(persona, field) {
+    const newValue = !persona[field];
+    const prevPersonas = personas;
+    setPersonas(personas.map((p) => (p.id === persona.id ? { ...p, [field]: newValue } : p)));
+    try {
+      await api.patch(`/personas/${persona.id}`, { [field]: newValue });
+    } catch (err) {
+      console.error(err);
+      setPersonas(prevPersonas);
+    }
+  }
+
+  async function confirmarReiniciarSalas() {
+    setResettingSalas(true);
+    try {
+      await api.post('/personas/reiniciar-salas', { sala: resetSalaScope });
+      setPersonas((prev) =>
+        prev.map((p) => ({
+          ...p,
+          pasoSalaPrincipal: resetSalaScope === 'auxiliar' ? p.pasoSalaPrincipal : false,
+          pasoSalaAuxiliar: resetSalaScope === 'principal' ? p.pasoSalaAuxiliar : false,
+        }))
+      );
+      setResetSalasModal(false);
+    } catch (err) {
+      console.error(err);
+      alert('Error al reiniciar el seguimiento de salas.');
+    } finally {
+      setResettingSalas(false);
+    }
+  }
+
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <h2 className="text-xl font-bold text-slate-800">Personal</h2>
-        <button
-          onClick={() => {
-            if (showForm) {
-              setForm(getVacio());
-              setEditingId(null);
-            }
-            setShowForm((s) => !s);
-          }}
-          className="bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
-        >
-          {showForm ? 'Cancelar' : '+ Agregar persona'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setResetSalaScope('ambas');
+              setResetSalasModal(true);
+            }}
+            className="bg-white border border-slate-300 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-700 text-slate-700 text-sm font-semibold px-4 py-2 rounded-lg transition-colors flex items-center gap-1.5"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Reiniciar salas
+          </button>
+          <button
+            onClick={() => {
+              if (showForm) {
+                setForm(getVacio());
+                setEditingId(null);
+              }
+              setShowForm((s) => !s);
+            }}
+            className="bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
+          >
+            {showForm ? 'Cancelar' : '+ Agregar persona'}
+          </button>
+        </div>
       </div>
 
       {showForm && (
@@ -384,6 +434,18 @@ export default function PersonnelList() {
                   >
                     Última asig. {sortConfig.key === 'ultimaAsignacion' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
                   </th>
+                  <th
+                    className="px-4 py-2.5 font-medium text-center whitespace-nowrap cursor-pointer hover:bg-slate-100 transition-colors"
+                    onClick={() => requestSort('pasoSalaPrincipal')}
+                  >
+                    Sala Principal {sortConfig.key === 'pasoSalaPrincipal' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                  </th>
+                  <th
+                    className="px-4 py-2.5 font-medium text-center whitespace-nowrap cursor-pointer hover:bg-slate-100 transition-colors"
+                    onClick={() => requestSort('pasoSalaAuxiliar')}
+                  >
+                    Sala Auxiliar {sortConfig.key === 'pasoSalaAuxiliar' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                  </th>
                   <th 
                     className="px-4 py-2.5 font-medium cursor-pointer hover:bg-slate-100 transition-colors"
                     onClick={() => requestSort('apoyaAcomodador')}
@@ -404,6 +466,24 @@ export default function PersonnelList() {
                       <span className={`inline-block px-2 py-1 rounded-md text-xs font-medium ${!p.ultimaAsignacion ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
                         {formatTimeSince(p.ultimaAsignacion)}
                       </span>
+                    </td>
+                    <td className="px-4 py-2.5 text-center">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(p.pasoSalaPrincipal)}
+                        onChange={() => toggleSala(p, 'pasoSalaPrincipal')}
+                        aria-label={`Sala Principal para ${p.nombre}`}
+                        className="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer accent-brand-600"
+                      />
+                    </td>
+                    <td className="px-4 py-2.5 text-center">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(p.pasoSalaAuxiliar)}
+                        onChange={() => toggleSala(p, 'pasoSalaAuxiliar')}
+                        aria-label={`Sala Auxiliar para ${p.nombre}`}
+                        className="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer accent-brand-600"
+                      />
                     </td>
                     <td className="px-4 py-2.5 text-slate-500">
                       {p.genero === 'M' ? (
@@ -549,6 +629,56 @@ export default function PersonnelList() {
                 className="px-4 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg transition-colors shadow-sm"
               >
                 Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de confirmación para reiniciar seguimiento de salas */}
+      {resetSalasModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl">
+            <div className="p-6">
+              <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center mb-4">
+                <svg className="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              </div>
+              <h3 className="text-lg font-bold text-slate-800 mb-2">Reiniciar seguimiento de salas</h3>
+              <p className="text-sm text-slate-500 mb-4">
+                Esto desmarcará las casillas de seguimiento para iniciar un nuevo ciclo. No afecta el historial ni las asignaciones ya guardadas.
+              </p>
+
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                ¿Qué deseas reiniciar?
+              </label>
+              <select
+                value={resetSalaScope}
+                onChange={(e) => setResetSalaScope(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              >
+                <option value="ambas">Ambas salas (Principal y Auxiliar)</option>
+                <option value="principal">Solo Sala Principal</option>
+                <option value="auxiliar">Solo Sala Auxiliar</option>
+              </select>
+            </div>
+            <div className="bg-slate-50 px-6 py-4 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setResetSalasModal(false)}
+                disabled={resettingSalas}
+                className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-200 rounded-lg transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmarReiniciarSalas}
+                disabled={resettingSalas}
+                className="px-4 py-2 text-sm font-medium text-white bg-amber-600 hover:bg-amber-700 rounded-lg transition-colors shadow-sm disabled:opacity-60"
+              >
+                {resettingSalas ? 'Reiniciando...' : 'Sí, reiniciar'}
               </button>
             </div>
           </div>

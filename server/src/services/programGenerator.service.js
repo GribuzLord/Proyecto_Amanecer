@@ -140,6 +140,51 @@ async function finalizarPrograma(programaId, userId) {
     replacements: { userId }
   });
 
+  // Marcar automáticamente seguimiento de Sala Principal y Sala Auxiliar
+  const partesPrograma = await PartePrograma.findAll({
+    where: { programaId: programa.id },
+    include: [{ model: TipoParte, as: 'tipoParte' }],
+  });
+
+  const principalIds = new Set();
+  const auxiliarIds = new Set();
+
+  for (const parte of partesPrograma) {
+    if (!parte.personaId) continue;
+
+    // Si no habrá sala auxiliar esa semana, no marcar asignaciones ocultas de sala auxiliar
+    if (!programa.tieneSalaAuxiliar && parte.sala === 'auxiliar') continue;
+
+    // Si la última parte de Maestros es discurso, ignorar ayudante oculto
+    if (
+      parte.tipoParte?.codigo === 'discurso_estudiante' &&
+      programa.esDiscursoMaestros &&
+      parte.rolSlot === 'ayudante'
+    ) {
+      continue;
+    }
+
+    if (parte.sala === 'principal') {
+      principalIds.add(parte.personaId);
+    } else if (parte.sala === 'auxiliar') {
+      auxiliarIds.add(parte.personaId);
+    }
+  }
+
+  if (principalIds.size > 0) {
+    await Persona.update(
+      { pasoSalaPrincipal: true },
+      { where: { id: Array.from(principalIds), userId } }
+    );
+  }
+
+  if (auxiliarIds.size > 0) {
+    await Persona.update(
+      { pasoSalaAuxiliar: true },
+      { where: { id: Array.from(auxiliarIds), userId } }
+    );
+  }
+
   return programa;
 }
 
