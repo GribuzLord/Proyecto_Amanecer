@@ -194,6 +194,7 @@ export default function GruposPage() {
             ...v,
             controlGrupos: {
               presidencia: false,
+              consejeroSalaAuxiliar: false,
               lecturaLibro: false,
               lecturaAtalaya: false,
             },
@@ -219,7 +220,7 @@ export default function GruposPage() {
         <div>
           <h2 className="text-xl font-bold text-slate-800 mb-1">Grupos de Varones</h2>
           <p className="text-sm text-slate-500">
-            Organiza a los varones por grupo y lleva el control de presidencia, lectura del libro y lectura de La Atalaya.
+            Organiza a los varones por grupo y lleva el control de presidencia, consejero de sala auxiliar, lectura del libro y lectura de La Atalaya.
           </p>
         </div>
 
@@ -378,6 +379,7 @@ export default function GruposPage() {
                   <th className="px-4 py-3 font-semibold">Nombre</th>
                   <th className="px-4 py-3 font-semibold w-40">Grupo</th>
                   <th className="px-4 py-3 font-semibold text-center whitespace-nowrap">Presidencia</th>
+                  <th className="px-4 py-3 font-semibold text-center whitespace-nowrap">Consejero de sala auxiliar</th>
                   <th className="px-4 py-3 font-semibold text-center whitespace-nowrap">Lectura del libro</th>
                   <th className="px-4 py-3 font-semibold text-center whitespace-nowrap">Lectura de la Atalaya</th>
                 </tr>
@@ -436,6 +438,25 @@ export default function GruposPage() {
                       </td>
 
                       <td className="px-4 py-3 text-center">
+                        {puedePresidir ? (
+                          <input
+                            type="checkbox"
+                            checked={Boolean(v.controlGrupos?.consejeroSalaAuxiliar)}
+                            onChange={() => handleCheckboxToggle(v, 'consejeroSalaAuxiliar')}
+                            aria-label={`Consejero de sala auxiliar para ${v.nombre}`}
+                            className="w-5 h-5 rounded border-slate-300 text-brand-600 focus:ring-brand-500 cursor-pointer accent-brand-600"
+                          />
+                        ) : (
+                          <span
+                            className="text-slate-300 select-none text-base font-medium"
+                            title="Disponible solo para ancianos y siervos ministeriales"
+                          >
+                            —
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3 text-center">
                         <input
                           type="checkbox"
                           checked={Boolean(v.controlGrupos?.lecturaLibro)}
@@ -475,7 +496,7 @@ export default function GruposPage() {
               </div>
               <h3 className="text-lg font-bold text-slate-800 mb-2">Reiniciar casillas</h3>
               <p className="text-sm text-slate-500 mb-4">
-                Esto desmarcará Presidencia, Lectura del libro y Lectura de la Atalaya sin afectar las habilitaciones del editor de programas.
+                Esto desmarcará Presidencia, Consejero de sala auxiliar, Lectura del libro y Lectura de la Atalaya sin afectar las habilitaciones del editor de programas.
               </p>
 
               <label className="block text-xs font-semibold text-slate-600 mb-1.5">

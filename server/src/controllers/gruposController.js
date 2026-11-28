@@ -5,6 +5,7 @@ const catchAsync = require('../utils/catchAsync');
 
 const DEFAULT_CONTROL = {
   presidencia: false,
+  consejeroSalaAuxiliar: false,
   lecturaLibro: false,
   lecturaAtalaya: false,
 };
@@ -14,6 +15,7 @@ function normalizeControl(raw, privilegio) {
   const puedePresidir = privilegio === 'anciano' || privilegio === 'siervo_ministerial';
   return {
     presidencia: puedePresidir ? Boolean(obj.presidencia) : false,
+    consejeroSalaAuxiliar: puedePresidir ? Boolean(obj.consejeroSalaAuxiliar) : false,
     lecturaLibro: Boolean(obj.lecturaLibro),
     lecturaAtalaya: Boolean(obj.lecturaAtalaya),
   };
