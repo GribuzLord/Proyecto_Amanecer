@@ -17,6 +17,8 @@ const Persona = sequelize.define('Persona', {
   apoyaAcomodador: { type: DataTypes.BOOLEAN, defaultValue: false, field: 'apoya_acomodador' },
   ultimaAsignacionAcomodador: { type: DataTypes.DATEONLY, field: 'ultima_asignacion_acomodador' },
   acomodadorConsideraciones: { type: DataTypes.JSON, defaultValue: {}, field: 'acomodador_consideraciones' },
+  grupo: { type: DataTypes.INTEGER, allowNull: true, defaultValue: null, field: 'grupo' },
+  controlGrupos: { type: DataTypes.JSON, allowNull: true, defaultValue: {}, field: 'control_grupos' },
 }, {
   tableName: 'personas',
 });

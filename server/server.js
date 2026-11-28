@@ -16,6 +16,9 @@ async function start() {
     await sequelize.query('ALTER TABLE partes_programa ADD COLUMN grupo_custom VARCHAR(60) NULL').catch(() => {});
     await sequelize.query('ALTER TABLE partes_programa ADD COLUMN is_que_diria BOOLEAN NOT NULL DEFAULT FALSE').catch(() => {});
     await sequelize.query('ALTER TABLE personas ADD COLUMN acomodador_consideraciones JSON NULL').catch(() => {});
+    await sequelize.query('ALTER TABLE personas ADD COLUMN grupo INT NULL').catch(() => {});
+    await sequelize.query('ALTER TABLE personas ADD COLUMN control_grupos JSON NULL').catch(() => {});
+    await sequelize.query('ALTER TABLE users ADD COLUMN cantidad_grupos INT NOT NULL DEFAULT 3').catch(() => {});
     
     await sequelize.query(`INSERT IGNORE INTO tipos_parte (codigo, seccion, nombre, requiere_sala, requiere_ayudante, restriccion_genero, orden) VALUES ('custom_maestros', 'maestros', 'Asignación Dinámica', TRUE, TRUE, 'ninguna', 8);`).catch(() => {});
     await sequelize.query(`INSERT IGNORE INTO tipos_parte (codigo, seccion, nombre, requiere_sala, requiere_ayudante, restriccion_genero, orden) VALUES ('custom_vida_cristiana', 'vida_cristiana', 'Participación Dinámica', FALSE, FALSE, 'ninguna', 13);`).catch(() => {});

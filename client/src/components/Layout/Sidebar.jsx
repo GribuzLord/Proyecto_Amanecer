@@ -35,6 +35,7 @@ export default function Sidebar({ isOpen, setIsOpen }) {
         <NavLink to="/programas" className={linkClass} onClick={() => setIsOpen(false)}>Programas</NavLink>
         <NavLink to="/historial" className={linkClass} onClick={() => setIsOpen(false)}>Historial</NavLink>
         <NavLink to="/acomodadores" className={linkClass} onClick={() => setIsOpen(false)}>Acomodadores</NavLink>
+        <NavLink to="/grupos" className={linkClass} onClick={() => setIsOpen(false)}>Grupos</NavLink>
         {user?.rol === 'admin' && (
           <NavLink to="/admin/usuarios" className={linkClass} onClick={() => setIsOpen(false)}>Usuarios (admin)</NavLink>
         )}

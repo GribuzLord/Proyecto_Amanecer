@@ -10,6 +10,7 @@ const User = sequelize.define('User', {
   nombreCongregacion: { type: DataTypes.STRING(150), field: 'nombre_congregacion' },
   diaEntreSemana: { type: DataTypes.INTEGER, defaultValue: 3, field: 'dia_entre_semana' }, // 3 = Miércoles
   diaFinSemana: { type: DataTypes.INTEGER, defaultValue: 7, field: 'dia_fin_semana' }, // 7 = Domingo
+  cantidadGrupos: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 3, field: 'cantidad_grupos' },
   activo: { type: DataTypes.BOOLEAN, defaultValue: true },
 }, {
   tableName: 'users',

@@ -16,7 +16,7 @@ exports.getAllPersonas = catchAsync(async (req, res) => {
 
 // POST /api/personas
 exports.createPersona = catchAsync(async (req, res, next) => {
-  const { nombre, genero, privilegio, habilitaciones, apoyaAcomodador, acomodadorConsideraciones } = req.body;
+  const { nombre, genero, privilegio, habilitaciones, apoyaAcomodador, acomodadorConsideraciones, grupo } = req.body;
   if (!nombre || !genero) {
     return next(new AppError('Nombre y género son obligatorios.', 400));
   }
@@ -29,6 +29,7 @@ exports.createPersona = catchAsync(async (req, res, next) => {
     habilitaciones: habilitaciones || [],
     apoyaAcomodador: apoyaAcomodador || false,
     acomodadorConsideraciones: acomodadorConsideraciones || {},
+    grupo: grupo !== undefined ? (grupo ? Number(grupo) : null) : null,
   });
 
   res.status(201).json({ status: 'success', persona });
@@ -36,11 +37,16 @@ exports.createPersona = catchAsync(async (req, res, next) => {
 
 // PATCH /api/personas/:id
 exports.updatePersona = catchAsync(async (req, res, next) => {
-  const { nombre, genero, privilegio, habilitaciones, activo, apoyaAcomodador, acomodadorConsideraciones } = req.body;
+  const { nombre, genero, privilegio, habilitaciones, activo, apoyaAcomodador, acomodadorConsideraciones, grupo } = req.body;
   const persona = await Persona.findOne({ where: { id: req.params.id, userId: req.user.id } });
   if (!persona) return next(new AppError('Persona no encontrada.', 404));
 
-  await persona.update({ nombre, genero, privilegio, habilitaciones, activo, apoyaAcomodador, acomodadorConsideraciones });
+  const updateData = { nombre, genero, privilegio, habilitaciones, activo, apoyaAcomodador, acomodadorConsideraciones };
+  if (grupo !== undefined) {
+    updateData.grupo = grupo ? Number(grupo) : null;
+  }
+
+  await persona.update(updateData);
 
   res.status(200).json({ status: 'success', persona });
 });

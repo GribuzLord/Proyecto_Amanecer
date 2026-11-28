@@ -5,6 +5,7 @@ import PersonnelList from './pages/personnel/PersonnelList';
 import ProgramGenerator from './pages/programs/ProgramGenerator';
 import ProgramEditor from './pages/programs/ProgramEditor';
 import AcomodadoresPage from './pages/acomodadores/AcomodadoresPage';
+import GruposPage from './pages/grupos/GruposPage';
 import HistorialPage from './pages/historial/HistorialPage';
 import UsersAdmin from './pages/admin/UsersAdmin';
 import AppLayout from './components/Layout/AppLayout';
@@ -33,6 +34,10 @@ export default function App() {
 
       <Route path="/acomodadores" element={
         <ProtectedRoute><AppLayout><AcomodadoresPage /></AppLayout></ProtectedRoute>
+      } />
+
+      <Route path="/grupos" element={
+        <ProtectedRoute><AppLayout><GruposPage /></AppLayout></ProtectedRoute>
       } />
 
       <Route path="/historial" element={
