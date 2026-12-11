@@ -64,21 +64,71 @@ exports.getPrograma = catchAsync(async (req, res, next) => {
   });
   if (!programa) return next(new AppError('Programa no encontrado.', 404));
 
-  // Sincronizar automáticamente partes 'isQueDiria' con el presidente si existe
+  // Sincronizar automáticamente partes 'isQueDiria' con Presidente (Sala Principal) y Consejero Auxiliar (Sala Auxiliar)
   const partePres = programa.partes?.find(p => p.tipoParte?.codigo === 'presidente');
-  if (partePres && partePres.personaId) {
-    const partesQueDiriaPorSincronizar = programa.partes?.filter(
-      p => p.isQueDiria && p.rolSlot === 'titular' && p.personaId !== partePres.personaId
+  const parteConsejero = programa.partes?.find(p => p.tipoParte?.codigo === 'consejero_auxiliar');
+
+  // Migración retroactiva: si existe una parte 'isQueDiria' antigua con sala 'unica', convertirla a 'principal' y crear su par 'auxiliar'
+  const partesQueDiriaUnica = programa.partes?.filter(p => p.isQueDiria && p.rolSlot === 'titular' && p.sala === 'unica') || [];
+  for (const parteUnica of partesQueDiriaUnica) {
+    await PartePrograma.update({ sala: 'principal' }, { where: { id: parteUnica.id } });
+    parteUnica.sala = 'principal';
+
+    const yaTieneAux = programa.partes.some(
+      p => p.isQueDiria && p.grupoCustom === parteUnica.grupoCustom && p.sala === 'auxiliar'
     );
-    if (partesQueDiriaPorSincronizar && partesQueDiriaPorSincronizar.length > 0) {
-      const ids = partesQueDiriaPorSincronizar.map(p => p.id);
-      await require('../models').PartePrograma.update(
+    if (!yaTieneAux) {
+      const nuevaAux = await PartePrograma.create({
+        programaId: programa.id,
+        tipoParteId: parteUnica.tipoParteId,
+        titulo: parteUnica.titulo || '¿Qué diría?',
+        sala: 'auxiliar',
+        rolSlot: 'titular',
+        personaId: parteConsejero?.personaId || null,
+        textoLibre: parteConsejero?.personaId ? null : 'Por asignar',
+        grupoCustom: parteUnica.grupoCustom,
+        isQueDiria: true,
+        orden: parteUnica.orden,
+      });
+      nuevaAux.dataValues.tipoParte = parteUnica.tipoParte;
+      nuevaAux.tipoParte = parteUnica.tipoParte;
+      nuevaAux.dataValues.persona = parteConsejero?.persona || null;
+      nuevaAux.persona = parteConsejero?.persona || null;
+      programa.partes.push(nuevaAux);
+    }
+  }
+
+  if (partePres && partePres.personaId) {
+    const partesPrincipalPorSincronizar = programa.partes?.filter(
+      p => p.isQueDiria && p.rolSlot === 'titular' && (p.sala === 'principal' || p.sala === 'unica') && p.personaId !== partePres.personaId
+    );
+    if (partesPrincipalPorSincronizar && partesPrincipalPorSincronizar.length > 0) {
+      const ids = partesPrincipalPorSincronizar.map(p => p.id);
+      await PartePrograma.update(
         { personaId: partePres.personaId, textoLibre: null },
         { where: { id: ids } }
       );
-      partesQueDiriaPorSincronizar.forEach(p => {
+      partesPrincipalPorSincronizar.forEach(p => {
         p.personaId = partePres.personaId;
         p.persona = partePres.persona;
+        p.textoLibre = null;
+      });
+    }
+  }
+
+  if (parteConsejero && parteConsejero.personaId) {
+    const partesAuxiliarPorSincronizar = programa.partes?.filter(
+      p => p.isQueDiria && p.rolSlot === 'titular' && p.sala === 'auxiliar' && p.personaId !== parteConsejero.personaId
+    );
+    if (partesAuxiliarPorSincronizar && partesAuxiliarPorSincronizar.length > 0) {
+      const ids = partesAuxiliarPorSincronizar.map(p => p.id);
+      await PartePrograma.update(
+        { personaId: parteConsejero.personaId, textoLibre: null },
+        { where: { id: ids } }
+      );
+      partesAuxiliarPorSincronizar.forEach(p => {
+        p.personaId = parteConsejero.personaId;
+        p.persona = parteConsejero.persona;
         p.textoLibre = null;
       });
     }
@@ -112,7 +162,7 @@ exports.updateParte = catchAsync(async (req, res, next) => {
   const { titulo, personaId, textoLibre } = req.body;
   await parte.update({ titulo, personaId, textoLibre });
 
-  // Si se actualizó el presidente, sincronizar automáticamente cualquier asignación 'isQueDiria'
+  // Si se actualizó el presidente, sincronizar automáticamente 'isQueDiria' de Sala Principal (o única)
   if (parte.tipoParte && parte.tipoParte.codigo === 'presidente') {
     await PartePrograma.update(
       {
@@ -123,7 +173,26 @@ exports.updateParte = catchAsync(async (req, res, next) => {
         where: {
           programaId: req.params.id,
           isQueDiria: true,
-          rolSlot: 'titular'
+          rolSlot: 'titular',
+          sala: ['principal', 'unica']
+        }
+      }
+    );
+  }
+
+  // Si se actualizó el consejero de sala auxiliar, sincronizar automáticamente 'isQueDiria' de Sala Auxiliar
+  if (parte.tipoParte && parte.tipoParte.codigo === 'consejero_auxiliar') {
+    await PartePrograma.update(
+      {
+        personaId: personaId || null,
+        textoLibre: personaId ? null : 'Por asignar'
+      },
+      {
+        where: {
+          programaId: req.params.id,
+          isQueDiria: true,
+          rolSlot: 'titular',
+          sala: 'auxiliar'
         }
       }
     );
@@ -267,33 +336,51 @@ exports.addCustomParte = catchAsync(async (req, res, next) => {
   if (!tipoParte) return next(new AppError('Tipo de parte genérico no encontrado en BD', 500));
 
   let presidentePersonaId = null;
+  let consejeroPersonaId = null;
   if (esQueDiria) {
-    const partePresidente = await PartePrograma.findOne({
-      where: { programaId },
-      include: [{
-        model: TipoParte,
-        as: 'tipoParte',
-        where: { codigo: 'presidente' }
-      }]
-    });
+    const [partePresidente, parteConsejero] = await Promise.all([
+      PartePrograma.findOne({
+        where: { programaId },
+        include: [{
+          model: TipoParte,
+          as: 'tipoParte',
+          where: { codigo: 'presidente' }
+        }]
+      }),
+      PartePrograma.findOne({
+        where: { programaId },
+        include: [{
+          model: TipoParte,
+          as: 'tipoParte',
+          where: { codigo: 'consejero_auxiliar' }
+        }]
+      })
+    ]);
     if (partePresidente && partePresidente.personaId) {
       presidentePersonaId = partePresidente.personaId;
+    }
+    if (parteConsejero && parteConsejero.personaId) {
+      consejeroPersonaId = parteConsejero.personaId;
     }
   }
 
   const grupoCustom = Date.now().toString() + Math.floor(Math.random() * 1000);
   const partesACrear = [];
-  const salas = (requiereSala && !esQueDiria) ? ['principal', 'auxiliar'] : ['unica'];
+  const salas = (requiereSala || esQueDiria) ? ['principal', 'auxiliar'] : ['unica'];
 
   for (const sala of salas) {
+    const autoPersonaId = esQueDiria
+      ? (sala === 'auxiliar' ? consejeroPersonaId : presidentePersonaId)
+      : null;
+
     partesACrear.push({
       programaId,
       tipoParteId: tipoParte.id,
       titulo: titulo || (esQueDiria ? '¿Qué diría?' : (esDiscurso ? 'Discurso' : 'Asignación Nueva')),
       sala,
       rolSlot: 'titular',
-      personaId: esQueDiria && presidentePersonaId ? presidentePersonaId : null,
-      textoLibre: esQueDiria && presidentePersonaId ? null : 'Por asignar',
+      personaId: autoPersonaId,
+      textoLibre: autoPersonaId ? null : 'Por asignar',
       grupoCustom,
       isQueDiria: esQueDiria || false,
       orden: tipoParte.orden

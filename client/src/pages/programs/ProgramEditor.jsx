@@ -57,8 +57,12 @@ export default function ProgramEditor() {
     // Solo guardar si realmente hubo un cambio para evitar llamadas innecesarias al blur
     if (cambios.titulo !== undefined && cambios.titulo === (parte.titulo || '')) return;
 
-    // Actualización optimista inmediata en UI si se actualiza el presidente para sincronizar ¿Qué diría?
-    if (parte.tipoParte?.codigo === 'presidente' && cambios.personaId !== undefined) {
+    // Actualización optimista inmediata en UI si se actualiza el presidente o el consejero auxiliar para sincronizar ¿Qué diría?
+    if (
+      (parte.tipoParte?.codigo === 'presidente' || parte.tipoParte?.codigo === 'consejero_auxiliar') &&
+      cambios.personaId !== undefined
+    ) {
+      const esPres = parte.tipoParte.codigo === 'presidente';
       setPrograma(prev => {
         if (!prev) return prev;
         return {
@@ -66,7 +70,12 @@ export default function ProgramEditor() {
           partes: prev.partes.map(p => {
             if (p.id === parte.id) return { ...p, ...cambios };
             if (p.isQueDiria && p.rolSlot === 'titular') {
-              return { ...p, personaId: cambios.personaId, textoLibre: cambios.textoLibre };
+              const coincideSala = esPres
+                ? (p.sala === 'principal' || p.sala === 'unica')
+                : p.sala === 'auxiliar';
+              if (coincideSala) {
+                return { ...p, personaId: cambios.personaId, textoLibre: cambios.textoLibre };
+              }
             }
             return p;
           })
@@ -267,12 +276,12 @@ export default function ProgramEditor() {
     const todasLasPartes = programa.partes || [];
 
     // Regla 1: El presidente y consejero no pueden tener asignaciones en Tesoros o Maestros
-    // (Excepto ¿Qué diría?, que le corresponde al Presidente)
+    // (Excepto ¿Qué diría?: Sala Principal corresponde al Presidente y Sala Auxiliar al Consejero Auxiliar)
     if (parte.tipoParte.codigo === 'presidente') {
       const choca = todasLasPartes.some(p =>
         p.id !== parte.id &&
         p.personaId === parte.personaId &&
-        (p.tipoParte.seccion === 'tesoros' || (p.tipoParte.seccion === 'maestros' && !p.isQueDiria))
+        (p.tipoParte.seccion === 'tesoros' || (p.tipoParte.seccion === 'maestros' && !(p.isQueDiria && (p.sala === 'principal' || p.sala === 'unica'))))
       );
       if (choca) return "⚠️ Esta persona ya tiene una asignación en Tesoros o Maestros.";
     }
@@ -281,20 +290,30 @@ export default function ProgramEditor() {
       const choca = todasLasPartes.some(p =>
         p.id !== parte.id &&
         p.personaId === parte.personaId &&
-        (p.tipoParte.seccion === 'tesoros' || p.tipoParte.seccion === 'maestros')
+        (p.tipoParte.seccion === 'tesoros' || (p.tipoParte.seccion === 'maestros' && !(p.isQueDiria && p.sala === 'auxiliar')))
       );
       if (choca) return "⚠️ Esta persona ya tiene una asignación en Tesoros o Maestros.";
     }
 
     if (secKey === 'tesoros' || secKey === 'maestros') {
       if (parte.isQueDiria) {
-        // ¿Qué diría? es del Presidente; solo alertar si fuera el consejero auxiliar
-        const esConsejero = todasLasPartes.some(p =>
-          p.id !== parte.id &&
-          p.personaId === parte.personaId &&
-          p.tipoParte.codigo === 'consejero_auxiliar'
-        );
-        if (esConsejero) return "⚠️ El Consejero Auxiliar no puede tener asignaciones en esta sección.";
+        if (parte.sala === 'auxiliar') {
+          // ¿Qué diría? en Sala Auxiliar es del Consejero Auxiliar; solo alertar si fuera el Presidente
+          const esPresidente = todasLasPartes.some(p =>
+            p.id !== parte.id &&
+            p.personaId === parte.personaId &&
+            p.tipoParte.codigo === 'presidente'
+          );
+          if (esPresidente) return "⚠️ El Presidente no puede tener la asignación de Sala Auxiliar.";
+        } else {
+          // ¿Qué diría? en Sala Principal es del Presidente; solo alertar si fuera el Consejero Auxiliar
+          const esConsejero = todasLasPartes.some(p =>
+            p.id !== parte.id &&
+            p.personaId === parte.personaId &&
+            p.tipoParte.codigo === 'consejero_auxiliar'
+          );
+          if (esConsejero) return "⚠️ El Consejero Auxiliar no puede tener la asignación de Sala Principal.";
+        }
       } else {
         const esPresidenteOConsejero = todasLasPartes.some(p =>
           p.id !== parte.id &&
@@ -777,7 +796,7 @@ export default function ProgramEditor() {
                   </div>
                   <div className="flex flex-col">
                     <span className={`text-sm font-medium ${customModal.esDiscurso ? 'text-slate-400' : 'text-slate-700 group-hover:text-brand-600 transition-colors'}`}>¿Qué diría?</span>
-                    <p className="text-xs text-slate-500 mt-0.5">Se asigna automáticamente al Presidente de la reunión.</p>
+                    <p className="text-xs text-slate-500 mt-0.5">Se asigna automáticamente al Presidente (Sala Principal) y al Consejero Auxiliar (si hay Sala Auxiliar).</p>
                   </div>
                 </label>
 
